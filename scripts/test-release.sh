@@ -8,8 +8,8 @@
 #
 #   scripts/test-release.sh
 #
-# Run it after every change of scripts/release.sh or
-# scripts/privacy-search.py.
+# Run it after every change of scripts/release.sh,
+# scripts/release-output.py or scripts/privacy-search.py.
 set -uo pipefail
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # What a caller exported for another repository, as a hook of git does,
@@ -111,7 +111,7 @@ expect() {  # NAME WANTED PATH…: as release.sh searches an app or an image
 expect_source() {  # NAME WANTED PATH…: as a tree of source files is searched
   local name="$1" wanted="$2" status=0
   shift 2
-  report="$(python3 -IB "$privacy" search --this-mac "$root" -- "$@" 2>&1)" || status=$?
+  report="$(python3 -IB "$privacy" search --any-mac --this-mac "$root" -- "$@" 2>&1)" || status=$?
   judge "$name" "$wanted" "$status"
 }
 # Writes a text in an encoding, between other bytes:
@@ -143,6 +143,8 @@ printf 'a mask\0-bottom-of-Window-Number2-of-the-screen\0' > "$clean/Sub folder/
 gzip -c "$clean/notes.txt" > "$clean/Sub folder/notes.gz"
 : > "$clean/Sub folder/empty"
 ln -s /Applications "$clean/Applications"
+printf '%s\n' '<!-- Build settings --><Scheme version="1.7"/>' > "$clean/example.xcscheme"
+printf '%s\n' '{"url":"https:\/\/example.invalid\/notes"}' > "$clean/example.json"
 python3 -IB -c '
 import plistlib, sys
 values = {"Name": "An ordinary task-list-item-checkbox-wrapper", "Kind": "desk-lamp-with-a-long-description-of-things",
@@ -212,6 +214,33 @@ plistlib.dump({"Archive": inner}, open(sys.argv[1] + "/nested.plist", "wb"), fmt
 expect 'a key as data of a property list, which XML writes in Base64' 'data.plist: an API key' "$folder"
 verdict 'a key in a property list inside a property list' \
   "$([[ "$report" == *'nested.plist: an API key'* ]] || echo 'it was missed')"
+for code in utf-8-sig utf-16; do
+  next_folder
+  python3 -IB -c '
+import pathlib, plistlib, sys
+path, code, key = sys.argv[1:]
+xml = plistlib.dumps({"Data": key.encode()}).decode()
+if code == "utf-16":
+    xml = xml.replace("UTF-8", "UTF-16")
+pathlib.Path(path).write_bytes(xml.encode(code))' "$folder/data.plist" "$code" "$words_key"
+  expect "a key as plist Data in $code XML" 'data.plist: an API key' "$folder"
+done
+next_folder
+python3 -IB -c '
+import pathlib, plistlib, sys
+folder = pathlib.Path(sys.argv[1])
+xml = plistlib.dumps({"Data": sys.argv[2].encode()}).decode()
+doctype = xml.split("\n", 1)[1]
+body = xml[xml.index("<plist"):]
+bare = xml[xml.index("<dict>"):xml.index("</plist>")]
+for name, data in (("doctype", doctype.encode()), ("comment", ("<!-- note -->\n" + body).encode()),
+                   ("space", ("\n\t" + body).encode()), ("wide", doctype.encode("utf-16")),
+                   ("bare", bare.encode()), ("utf32", doctype.encode("utf-32")),
+                   ("prologue", ("<!-- note -->\n" + xml).encode())):
+    (folder / (name + ".plist")).write_bytes(data)' "$folder" "$words_key"
+for form in doctype comment space wide bare utf32 prologue; do
+  expect "a key as plist Data with an unusual XML header ($form)" 'an API key' "$folder/$form.plist"
+done
 
 # The strings of this Mac, in each spelling. One that is not set, or
 # shorter than 5 characters, is not searched for.
@@ -239,8 +268,35 @@ spellings 'the git address of the Mac' 'the git address of this Mac' "$global_ad
 spellings 'the git address of the repository' 'the git address of this repository' "$local_address"
 spellings 'the home folder' 'the home folder of this account' "$HOME/Library/Preferences"
 spellings 'the folder of the repository' 'the folder of this repository' "$root/build/release"
-spellings 'a folder of some account' 'a folder of an account' '/Users/somebody/Documents'
-spellings 'a temporary folder' 'a temporary folder of a Mac' '/var/folders/zz/made_up/T'
+# The test script itself is part of the public snapshot.
+other_home='/Users'/'somebody'
+other_temp='/var/folders'/'zz/made_up/T'
+spellings 'a folder of some account' 'a folder of an account' "$other_home/Documents"
+spellings 'a temporary folder' 'a temporary folder of a Mac' "$other_temp"
+# JSON encoders (including plutil) can escape each slash in a path.
+next_folder
+private_note="$other_home/Library/Application Support/private-project/note.txt"
+python3 -IB -c '
+import json, pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+note, temporary = sys.argv[2:]
+(folder / "value.json").write_text(json.dumps([{"path": note}]).replace("/", r"\/"))
+(folder / "key.json").write_text(json.dumps({temporary: 1}).replace("/", r"\u002f"))
+(folder / "wide.json").write_bytes(json.dumps(note).replace("/", r"\/").encode("utf-16"))' \
+  "$folder" "$private_note" "/private$other_temp/Some Folder/private-project/note.txt"
+expect 'a path in a nested JSON value' 'a folder of an account' "$folder/value.json"
+expect_source 'a path in a JSON key with Unicode escapes' 'a temporary folder of a Mac' "$folder/key.json"
+expect_source 'a path in a UTF-16 JSON string' 'a folder of an account' "$folder/wide.json"
+for line in "$private_note" "$(cat "$folder/value.json")" "$(cat "$folder/key.json")"; do
+  veiled="$(printf 'warning: %s\n' "$line" | veil)"
+  verdict 'hide a full path with spaces in log output' \
+    "$([[ "$veiled" == 'warning: '*'***'* && "$veiled" != *somebody* && "$veiled" != *made_up* &&
+        "$veiled" != *Support* && "$veiled" != *private-project* && "$veiled" != *note.txt* ]] || echo 'redaction failed')"
+done
+veiled="$(printf '%s\n' "$other_home-2/Some Folder/notes" "${other_temp}_alt/notes" 'Next line' |
+  HOME="$other_home" TMPDIR="$other_temp" veil)"
+verdict 'similar prefixes do not abbreviate another account or temporary folder' \
+  "$([[ "$veiled" == $'***\n***\nNext line' ]] || echo 'redaction failed')"
 next_folder
 : > "$folder/Notes of $local_address.txt"
 expect 'a string in the name of a file' 'the git address of this repository' "$folder"
@@ -279,19 +335,24 @@ else
   chmod 000 "$folder/Folder of $local_address"
   expect 'a folder that cannot be read, with a string in its name' 'a folder that cannot be read' "$folder"
   chmod 700 "$folder/Folder of $local_address"
+  next_folder
+  echo "$words_key" > "$folder/notes.txt"
+  chmod 400 "$folder"
+  expect_source 'names are visible but file status is not' 'a file that cannot be read' "$folder"
+  chmod 700 "$folder"
 fi
 
 # The block list: a line is found and named by its number, in every form
 # that an editor saves. A list that is named or present and cannot be read
 # stops the run.
 list="$scratch/block-list.txt"
-printf 'A first made-up line\n  %s  \nabc\n' "$blocked" > "$list"
+printf 'A first made-up line\n  %s  \nAx7Q\n' "$blocked" > "$list"
 next_folder
 plant "$folder/notes.bin" utf-16-be "$(printf '%s' "$blocked" | tr '[:upper:]' '[:lower:]')"
 DUOLOOM_PUBLIC_BLOCKLIST="$list" expect 'a line of the named block list' 'line 2 of the block list' "$folder"
 DUOLOOM_PUBLIC_BLOCKLIST="$list" expect 'a block list that finds nothing' '' "$clean"
-[[ "$report" == *'shorter than 5 characters: line 3 of the block list'* ]]
-verdict 'a line too short to search for is told' "$([[ $? -eq 0 ]] || echo 'the report does not say so')"
+echo 'Ax7Q' > "$scratch/short.txt"
+DUOLOOM_PUBLIC_BLOCKLIST="$list" expect 'four characters in an explicit rule' 'line 3 of the block list' "$scratch/short.txt"
 expect 'no block list at the usual place' '' "$folder" 2> /dev/null
 verdict 'without a block list the line is not found' "$([[ "$report" == *nothing* ]] || echo 'it was')"
 forms="$scratch/forms"
@@ -325,12 +386,65 @@ mkdir -p "$HOME/.config/duoloom"
 usual="$HOME/.config/duoloom/public-blocklist.txt"
 cp "$list" "$usual"
 expect 'a line of the block list at the usual place' 'line 2 of the block list' "$folder"
+if [[ "$(id -u)" != 0 ]]; then
+  chmod 000 "$HOME/.config/duoloom"
+  expect 'cannot look up the default block list' 'cannot read the block list' "$clean"
+  chmod 700 "$HOME/.config/duoloom"
+fi
 chmod 000 "$usual"
 expect 'a block list at the usual place that cannot be read' 'cannot read the block list' "$clean"
 rm -f "$usual"
 ln -s "$scratch/no-such-list.txt" "$usual"
 expect 'a block list at the usual place that is a broken link' 'cannot read the block list' "$clean"
 rm -f "$usual"
+
+# Explicit terms override both the length threshold and signer exceptions.
+unicode_list="$scratch/unicode.txt"
+printf '李某某\nRenée Dupont\nStraße\n' > "$unicode_list"
+decomposed="$(printf 'RENE\314\201E DUPONT')"
+planted+=('李某某' 'RENÉE DUPONT' "$decomposed" 'STRASSE')
+next_folder
+touch "$folder/李某某.txt"
+DUOLOOM_PUBLIC_BLOCKLIST="$unicode_list" expect 'a three-character name' 'line 1 of the block list' "$folder"
+next_folder
+touch "$folder/$decomposed.txt"
+DUOLOOM_PUBLIC_BLOCKLIST="$unicode_list" expect_source 'a decomposed name' 'line 2 of the block list' "$folder"
+for code in utf-8 utf-16-le utf-16-be utf-32-le utf-32-be; do
+  next_folder
+  plant "$folder/name" "$code" "$decomposed"
+  DUOLOOM_PUBLIC_BLOCKLIST="$unicode_list" expect_source "canonical case matching in $code" 'line 2 of the block list' "$folder"
+done
+next_folder
+echo 'STRASSE' > "$folder/notes.txt"
+status=0
+report="$(DUOLOOM_PUBLIC_BLOCKLIST="$unicode_list" python3 -IB "$privacy" search --signer Straße --this-mac "$root" -- "$folder" 2>&1)" || status=$?
+judge 'an explicit term also present in the signer' 'line 3 of the block list' "$status"
+veiled="$(printf '%s\n' "李某某 $decomposed STRASSE $other_home/notes" | DUOLOOM_PUBLIC_BLOCKLIST="$unicode_list" veil)"
+verdict 'short, decomposed, expanded and foreign names in logs' "$([[ "$veiled" == '*** *** *** ***' ]] || echo 'redaction failed')"
+
+# A name ends with its last letter, whatever stands after it. In a binary
+# file the bytes of a combining mark are no accent: they must not join the
+# last letter and hide the name. Nothing stands before the name here, so
+# that each encoding is found as itself.
+accent_list="$scratch/accent.txt"
+printf 'Made-up Quokka\nRenée Dupont\n' > "$accent_list"
+planted+=('Made-up Quokka')
+for marked in "$(printf 'Made-up Quokka\314\201')" "$(printf 'MADE-UP QUOKKA\314\200')"; do
+  for code in utf-8 utf-16-le utf-16-be utf-32-le utf-32-be; do
+    next_folder
+    plant "$folder/notes.bin" "$code" "$marked" ''
+    DUOLOOM_PUBLIC_BLOCKLIST="$accent_list" expect "a name before a combining mark in $code" 'line 1 of the block list' "$folder"
+  done
+  veiled="$(printf 'built by %s here\n' "$marked" | DUOLOOM_PUBLIC_BLOCKLIST="$accent_list" veil)"
+  verdict 'a name before a combining mark in logs' \
+    "$([[ "$veiled" == 'built by ***'*' here' ]] && ! shows_planted "$veiled" || echo 'redaction failed')"
+done
+next_folder
+plant "$folder/notes.bin" utf-8 "$(printf 'Rene\314\201e Dupont\314\247')" ''
+DUOLOOM_PUBLIC_BLOCKLIST="$accent_list" expect 'a decomposed name before a combining mark' 'line 2 of the block list' "$folder"
+next_folder
+plant "$folder/notes.bin" utf-8 'A made-up quokká and a Renee Dupont.'
+DUOLOOM_PUBLIC_BLOCKLIST="$accent_list" expect 'another word with an accent of its own is no find' '' "$folder"
 
 # An image from somewhere else, as --verify checks it without --built-here:
 # keys and the folders of any Mac, not the strings of the Mac that checks.
@@ -340,20 +454,20 @@ plant "$folder/notes.bin" utf-8 "$local_address and $blocked"
 DUOLOOM_PUBLIC_BLOCKLIST="$list" expect 'for anyone: no string of this Mac, no block list' '' "$folder"
 DUOLOOM_PUBLIC_BLOCKLIST="$scratch/no-such-list.txt" expect 'for anyone: the block list is not read' '' "$clean"
 next_folder
-plant "$folder/notes.bin" utf-16-le '/Users/somebody/Library'
+plant "$folder/notes.bin" utf-16-le "$other_home/Library"
 expect 'for anyone: a folder of some account' 'a folder of an account' "$folder"
 next_folder
 plant "$folder/notes.bin" utf-16-le "$project_key" x
 expect 'for anyone: a key' 'an API key' "$folder"
 built_here=yes
 
-# Source files, as they are searched before they are published: the
-# strings of this Mac and keys. They may name the folders of any Mac, and
-# git keeps no extended attributes.
+# Git keeps no extended attributes, but a path from any Mac must stop the snapshot.
 next_folder
-echo 'Look in /Users/somebody/Library or in /var/folders/.' > "$folder/notes.txt"
+echo 'Notes' > "$folder/notes.txt"
 xattr -w com.example.where-from 'made up' "$folder/notes.txt"
-expect_source 'source files: the folders of any Mac' '' "$folder"
+expect_source 'source files: ignore extended attributes' '' "$folder"
+echo "Look in $other_home/Library" >> "$folder/notes.txt"
+expect_source 'source files: the folders of any Mac' 'a folder of an account' "$folder"
 echo "by $local_address" >> "$folder/notes.txt"
 expect_source 'source files: a string of this Mac' 'the git address of this repository' "$folder"
 next_folder
@@ -461,7 +575,13 @@ mkdir "$root/dist" "$root/symbols"
 folders_case 'two folders' passes
 touch "$root/dist/$image" "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
 folders_case 'two folders with the files of an earlier run' passes
+ln "$root/symbols/DuoLoom-9.9.9.dSYM.zip" "$scratch/linked-file"
+folders_case 'the debug symbols have another hard link' stops
+rm "$scratch/linked-file"
 rm "$root/dist/$image" "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
+mkdir "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
+folders_case 'the debug symbols destination is a directory' stops
+rmdir "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
 ln -s "../dist/DuoLoom-9.9.9.dSYM.zip" "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
 folders_case 'the file of the debug symbols is a link into dist/' stops
 rm "$root/symbols/DuoLoom-9.9.9.dSYM.zip"
@@ -476,6 +596,89 @@ rmdir "$root/dist"
 ln -s "$scratch/elsewhere" "$root/dist"
 folders_case 'dist is a link' stops
 rm "$root/dist"
+
+# Cleaning the work tree and installing files, with stand-ins only.
+mkdir -p "$dist/release"
+touch "$dist/release/keep"
+ln -s dist "$root/build"
+( prepare_work ) 2>/dev/null
+verdict 'build points outside the work tree' "$([[ $? -ne 0 && -e "$dist/release/keep" ]] || echo 'unsafe cleanup')"
+rm "$root/build" "$dist/release/keep"
+rmdir "$dist/release"
+prepare_work
+staged="$work/$image"
+zip="$root/symbols/DuoLoom-9.9.9.dSYM.zip"
+install_case() {  # name, expected result, replacement, archive result
+  local got=passes
+  (
+    replace="$3"
+    archive_result="$4"
+    ditto() { [[ "$archive_result" == success ]] && echo symbols > "$5"; }
+    echo new > "$staged"
+    echo digest > "$staged.sha256"
+    publish_outputs "$staged" unused
+  ) >/dev/null 2>&1 || got=stops
+  verdict "$1" "$([[ "$got" == "$2" ]] || echo "it $got")"
+}
+echo old > "$dist/$image"
+install_case 'an image appeared during notarization' stops no success
+install_case 'the symbols archive failed' stops yes failure
+verdict 'both failures leave the old image alone' "$([[ "$(cat "$dist/$image")" == old && ! -e "$zip" && ! -e "$dist/$image.sha256" ]] || echo 'outputs changed')"
+rm "$dist/$image"
+install_case 'a complete release' passes no success
+verdict 'only the image and digest are public' "$([[ -f "$zip" && ! -e "$dist/${zip##*/}" && -f "$dist/$image" && -f "$dist/$image.sha256" ]] || echo 'wrong files')"
+install_case 'replace a complete release' passes yes success
+
+# Fail the last rename after the other two have succeeded.
+python3 -IB - "$publisher" "$root" "$staged" "$zip" <<'PY'
+from pathlib import Path
+import os, runpy, sys
+from unittest.mock import patch
+
+publish = runpy.run_path(sys.argv[1])["publish"]
+root, staged, archive = map(Path, sys.argv[2:])
+staged_zip = staged.parent / archive.name
+targets = [archive, root / "dist" / (staged.name + ".sha256"), root / "dist" / staged.name]
+before = [file.read_bytes() for file in targets]
+for file in targets:
+    (staged.parent / file.name).write_bytes(b"replacement")
+rename = os.replace
+def fail_last(source, *args, **options):
+    if source == staged:
+        assert archive.read_bytes() == b"replacement"
+        raise OSError("simulated failure")
+    rename(source, *args, **options)
+
+with patch("os.replace", fail_last):
+    try:
+        publish(root, staged, staged_zip, True)
+    except OSError as failure:
+        assert str(failure) == "simulated failure"
+    else:
+        raise AssertionError("expected installation to fail")
+assert [file.read_bytes() for file in targets] == before
+assert all(file.stat().st_nlink == 1 for file in targets)
+PY
+verdict 'a late error restores all old files' "$([[ $? -eq 0 ]] || echo 'rollback failed')"
+
+# Run both entry points against a busy checkout. Even without the lock,
+# the invalid identity prevents access to the keychain or an actual build.
+mkdir -p "$root/scripts"
+cp "$scripts/release.sh" "$privacy" "$root/scripts/"
+busy_checkout() {
+  local message
+  message="$(DUOLOOM_SIGN_IDENTITY=invalid "$root/scripts/release.sh" "$@" 2>&1)" && return 1
+  [[ "$message" == *'another release or trial is running'* ]]
+}
+touch "$work/keep"
+(
+  lock_release
+  busy_checkout && busy_checkout --no-notarize --allow-dirty &&
+    "$root/scripts/release.sh" --help >/dev/null && [[ -e "$work/keep" ]]
+)
+verdict 'a second release or trial cannot clean the work tree' "$([[ $? -eq 0 ]] || echo 'lock failed')"
+( lock_release )
+verdict 'the checkout is unlocked when the owner exits' "$([[ $? -eq 0 ]] || echo 'stale lock')"
 
 printf '%d passed, %d failed\n' "$passed" "$failed"
 [[ $failed -eq 0 ]]

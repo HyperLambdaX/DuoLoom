@@ -41,7 +41,8 @@
 # files by name, never the folder. The debug symbols of the build go to
 # symbols/. Keep them, a crash report of this build cannot be read without
 # them, and never publish them: they name the folders of this Mac.
-# The work is done in build/release/, which also keeps the logs.
+# The work is done in build/release/, which also keeps the logs. Only one
+# build (including a trial) can run in a checkout at a time.
 #
 # It needs a "Developer ID Application" identity in the keychain. If there
 # are several, name one by its SHA-1 hash in DUOLOOM_SIGN_IDENTITY. The
@@ -57,7 +58,8 @@ unset CDPATH
 for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 privacy="$root/scripts/privacy-search.py"
-veil() { python3 -IB "$privacy" veil --this-mac "$root"; }
+publisher="$root/scripts/release-output.py"
+veil() { python3 -IB "$privacy" veil --any-mac --this-mac "$root"; }
 
 # The script runs itself once more and veils all that the second run and
 # its tools print. Sourced, as scripts/test-release.sh does, it does not.
@@ -151,7 +153,8 @@ check_gatekeeper() {  # path, type, further options of spctl
 # key, the folders that only a path of some Mac names and, for what this
 # Mac built, its own folders, the names of its account and of the Mac
 # itself, the git addresses and the lines of the block list. The strings
-# in the name of the Developer ID are left out, every signature shows them.
+# in the Developer ID are skipped only for automatic matches. Explicit
+# block list entries always apply on the build Mac.
 check_privacy() {  # what is signed, then the files and folders
   local signer scope
   signer="$(codesign -dvv "$1" 2>&1 | sed -n 's/^Authority=Developer ID Application: //p' || true)"
@@ -231,6 +234,32 @@ check_image() {  # image, notarized (yes or no)
   detach_volume
 }
 
+# Lock the checkout itself, outside the tree that prepare_work removes.
+# flock belongs to the open file description: Bash keeps it on descriptor 9
+# after Python exits, through publication and cleanup. No stale lock file.
+lock_release() {
+  exec 9< "$root" || fail 'cannot open the checkout for locking'
+  python3 -IB -c '
+import fcntl, sys
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit("release: another release or trial is running in this checkout")
+except OSError:
+    sys.exit("release: cannot lock the checkout")' || exit 1
+}
+
+# Never clean a work tree reached through a link. The archive, logs and
+# debug symbols belong to the user who runs the build.
+prepare_work() {
+  work="$root/build/release"
+  [[ ! -L "$root/build" && ! -L "$work" ]] || fail 'build and build/release must not be links'
+  mkdir -p "$root/build" || fail 'cannot create build/'
+  # Clean relative to the directory we checked, even if build is moved.
+  ( cd -P "$root/build" && [[ "$PWD" == "$root/build" ]] &&
+    rm -rf release && mkdir -m 700 release ) || fail 'cannot prepare build/release'
+}
+
 # dist/ and symbols/ are two folders of their own, or not there yet, and
 # no file that will be written there is a link. A link would send what is
 # written to another place, such as the debug symbols into dist/.
@@ -243,6 +272,9 @@ check_output_folders() {  # the files that will be written
   [[ ! "$root/dist" -ef "$root/symbols" ]] || fail 'dist and symbols are the same folder'
   for output in "$@"; do
     [[ ! -L "$root/$output" ]] || fail "$output is a link: move it away"
+    [[ ! -e "$root/$output" ]] && continue
+    [[ -f "$root/$output" && "$(stat -f %l "$root/$output")" == 1 ]] ||
+      fail "$output must be a regular file without other links"
   done
 }
 
@@ -256,6 +288,29 @@ dist_extras() {  # name of the disk image
     sed 's|^\./|dist/|' | veil || fail 'cannot read dist/'
 }
 
+# Repeat all checks after notarization, including permission to replace
+# files that may have appeared while we waited.
+check_destinations() {  # image name
+  local output extras
+  local targets=("dist/$1" "dist/$1.sha256" "symbols/${1%.dmg}.dSYM.zip")
+  check_output_folders "${targets[@]}"
+  for output in "${targets[@]}"; do
+    [[ ! -e "$root/$output" || "$replace" == yes || "$notarize" == no ]] ||
+      fail "$output exists: move it away or pass --replace"
+  done
+  extras="$(dist_extras "$1")" || exit 1
+  [[ -z "$extras" || "$notarize" == no ]] ||
+    fail "dist/ is for the disk image and its checksum only. Move away:"$'\n'"$extras"
+}
+
+publish_outputs() {  # image, matching debug symbols
+  local name="${1##*/}" archive
+  archive="$work/${name%.dmg}.dSYM.zip"
+  ditto -c -k --keepParent "$2" "$archive" || fail 'cannot archive the debug symbols'
+  check_destinations "$name"
+  python3 -IB "$publisher" "$root" "$1" "$archive" "$replace" || exit 1
+}
+
 # Sourced, as scripts/test-release.sh does, this file ends here: it defines
 # the checks above and releases nothing.
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
@@ -266,6 +321,7 @@ if [[ -n "$verify" ]]; then
 fi
 
 cd "$root"
+lock_release
 [[ -z "$(git status --porcelain)" || "$allow_dirty" == yes ]] ||
   fail 'commit your changes first: a release is the build of one commit'
 identity="${DUOLOOM_SIGN_IDENTITY:-}"
@@ -306,9 +362,7 @@ staple() {
   fail "cannot staple the ticket to $1"
 }
 
-work="$root/build/release"
-rm -rf "$work"
-mkdir -p "$work"
+prepare_work
 source_label="$(git log -1 --format='%h %s')"
 [[ -z "$(git status --porcelain)" ]] || source_label="$source_label, with uncommitted changes"
 
@@ -325,17 +379,9 @@ check_entitlements "$built"
 app="$work/DuoLoom.app"
 ditto "$built" "$app"
 version="$(field "$app/Contents/Info.plist" CFBundleShortVersionString)"
+[[ -n "$version" && "$version" != */* ]] || fail 'invalid release version'
 name="DuoLoom-$version.dmg"
-symbols_zip="$root/symbols/DuoLoom-$version.dSYM.zip"
-outputs=("dist/$name" "dist/$name.sha256" "symbols/DuoLoom-$version.dSYM.zip")
-check_output_folders "${outputs[@]}"
-for output in "${outputs[@]}"; do
-  [[ ! -e "$output" || "$replace" == yes || "$notarize" == no ]] ||
-    fail "$output exists: move it away or pass --replace"
-done
-extras="$(dist_extras "$name")" || exit 1
-[[ -z "$extras" || "$notarize" == no ]] ||
-  fail "dist/ is for the two files of version $version and nothing else. Move away:"$'\n'"$extras"
+check_destinations "$name"
 # Only the bundle is signed. Other code inside it would need its own
 # signature first.
 binary="$app/Contents/MacOS/$(field "$app/Contents/Info.plist" CFBundleExecutable)"
@@ -384,13 +430,6 @@ staple "$image"
 
 step 'Check the finished disk image'
 check_image "$image" yes
-# Looked at again: a notarization can take long.
-check_output_folders "${outputs[@]}"
-mkdir -p "$root/dist" "$root/symbols"
-mv -f "$image" "$image.sha256" "$root/dist/"
-ditto -c -k --keepParent "$symbols" "$symbols_zip"
-extras="$(dist_extras "$name")" || exit 1
-[[ -z "$extras" ]] ||
-  fail "the release is finished, but dist/ got more than its two files meanwhile. Remove before you publish:"$'\n'"$extras"
+publish_outputs "$image" "$symbols"
 printf '\nReady to publish, these two files and nothing else:\n%s\n%s\n' "dist/$name" "dist/$name.sha256"
 printf 'Keep and never publish, the debug symbols:\n%s\n' "symbols/DuoLoom-$version.dSYM.zip"

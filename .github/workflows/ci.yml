@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    # GitHub's standard runners are free for a public repository only. In a
+    # private one, such as a copy for development, the job is skipped.
+    if: ${{ !github.event.repository.private }}
+    # DuoLoom is built and tested with Xcode 27.3. This image has it beside
+    # its default version.
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check scripts and JSON resources
+        run: |
+          xcodebuild -version
+          for script in scripts/*.sh; do /bin/bash -n "$script"; done
+          python3 -IB - <<'PY'
+          import json
+          from pathlib import Path
+          for script in Path("scripts").glob("*.py"):
+              compile(script.read_bytes(), str(script), "exec")
+          for resource in [Path("fixtures.json"), *Path("Resources").rglob("*.json")]:
+              json.loads(resource.read_bytes())
+          PY
+
+      - name: Test release safeguards with synthetic files
+        run: scripts/test-release.sh
+
+      - name: Check the public source archive for private paths and credentials
+        if: github.repository == 'HyperLambdaX/DuoLoom'
+        shell: bash
+        run: |
+          snapshot="$(mktemp -d)"
+          trap 'rm -rf "$snapshot"' EXIT
+          git archive HEAD | tar -x -C "$snapshot"
+          python3 -IB scripts/privacy-search.py search --any-mac -- "$snapshot"
+
+      - name: Compile the Debug test host and tests
+        run: scripts/dev-build.sh build-for-testing
+
+      - name: Run offline tests
+        run: scripts/dev-build.sh test-without-building
+
+      - name: Compile the universal Release app
+        run: scripts/dev-build.sh build Release

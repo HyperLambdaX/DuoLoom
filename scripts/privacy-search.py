@@ -3,10 +3,10 @@
 
     privacy-search.py search [--any-mac] [--this-mac ROOT] [--attributes]
                              [--signer NAME] PATH…
-    privacy-search.py veil [--this-mac ROOT]
+    privacy-search.py veil [--any-mac] [--this-mac ROOT]
 
-search looks into files and folders: in the content, also inside gzip and
-property lists, in the names and in the targets of links, in UTF-8, UTF-16
+search looks into files and folders: in the content, also inside gzip,
+JSON and property lists, in the names and in the targets of links, in UTF-8, UTF-16
 and UTF-32 alike and in any case. It always looks for what seems to be an
 API key, a GitHub token or a private key.
   --any-mac     also the folders that only a path of some Mac names
@@ -17,12 +17,12 @@ API key, a GitHub token or a private key.
                 ~/.config/duoloom/public-blocklist.txt)
   --attributes  also the extended attributes of the folders, which a disk
                 image keeps: only the provenance mark of macOS may be there
-  --signer      the name of a Developer ID. Strings in it are left out,
-                every signature shows them.
+  --signer      the name of a Developer ID. Automatic matches in the
+                signature are left out. The block list always applies.
 A find, a file that cannot be read or a block list that cannot be read ends
 the search with status 1. The report names what was found and never shows
-it. Strings shorter than 5 characters are not searched for, they turn up by
-chance, and the report says which.
+it. Only automatically detected strings have a minimum of 5 characters.
+Every nonempty line of the block list is searched for and veiled.
 
 veil copies its input to its output without the strings of this Mac and
 without what seems to be a secret: ROOT, the home folder and the temporary
@@ -33,16 +33,32 @@ scripts/release.sh uses both. Python 3.9 or later, no packages.
 import argparse
 import codecs
 import gzip
+import io
+import json
 import os
 import plistlib
 import re
 import signal
+import stat
 import subprocess
 import sys
+import unicodedata
+import xml.etree.ElementTree as ET
 import zlib
+from typing import NamedTuple
 
 LEAST = 5
-CODES = ("utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+CODES = (("utf-8", 1), ("utf-16-le", 2), ("utf-16-be", 2), ("utf-32-le", 4), ("utf-32-be", 4))
+# Construct these here so the source itself can pass the same search.
+ACCOUNT_ROOT = "/Users" + "/"
+TEMP_ROOT = "/var/folders" + "/"
+# A log has no reliable delimiter for a path with spaces. Hide the rest of
+# that line, leaving the next diagnostic intact.
+MAC_PATH = r"(?i:(?:/private)?(?:" + ACCOUNT_ROOT + "|" + TEMP_ROOT + r").*)"
+JSON_ESCAPE = re.compile(rb"\\/|\\u00([0-9a-fA-F]{2})")
+# The first non-space character of a document, allowing for BOMs and
+# the zero bytes of wide encodings. Skip unrelated files without decoding.
+DOCUMENT = re.compile(rb"^(?:\xef\xbb\xbf|\xff\xfe|\xfe\xff|\0\0\xfe\xff)?[\0 \t\r\n]*([<{\[\"])")
 SECRETS = [
     ("an API key", re.compile(rb"sk-[A-Za-z0-9_-]{20,}")),
     ("a GitHub token", re.compile(rb"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}")),
@@ -81,11 +97,15 @@ def block_list():
     lines end in any of the three ways.
     """
     path = shown = os.environ.get("DUOLOOM_PUBLIC_BLOCKLIST")
-    if not path:
-        path, shown = os.path.expanduser(BLOCK_LIST), BLOCK_LIST
-        if not os.path.lexists(path):
-            return []
     try:
+        if not path:
+            path, shown = os.path.expanduser(BLOCK_LIST), BLOCK_LIST
+            try:
+                os.lstat(path)
+            except FileNotFoundError:
+                return []
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise Stop("cannot read the block list " + shown)
         with open(path, "rb") as file:
             data = file.read()
     except OSError:
@@ -106,15 +126,40 @@ def block_list():
     return [(f"line {number} of the block list", line) for number, line in enumerate(re.split("\r\n|\r|\n", text), 1)]
 
 
+class Term(NamedTuple):
+    name: str
+    text: str
+    explicit: bool = False
+
+    @property
+    def active(self):
+        return self.explicit or len(self.text) >= LEAST
+
+
+def fold(text):
+    """Compare canonically equivalent spellings, including case expansions."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def spellings(text):
+    """The ways a string is written: as given, composed and decomposed.
+
+    A text is compared as it is written and once more composed. As it is
+    written first: a combining mark after a name would join its last letter
+    in the composed text, and the name would not be found there.
+    """
+    return {form.casefold() for form in (text, unicodedata.normalize("NFC", text), unicodedata.normalize("NFD", text))}
+
+
 def strings(any_mac, root, strict):
-    """What to look for, as a dictionary from each string to its name.
+    """What to look for. Explicit terms override any automatic exceptions.
 
     strict is for a search, which must not pass without a string it was
     asked to look for. The veil takes what it can get.
     """
     listed = []
     if any_mac:
-        listed += [("a folder of an account", "/Users/"), ("a temporary folder of a Mac", "/var/folders/")]
+        listed += [("a folder of an account", ACCOUNT_ROOT), ("a temporary folder of a Mac", TEMP_ROOT)]
     if root is not None:
         account = answer("id", "-un")
         if not account and strict:
@@ -130,44 +175,92 @@ def strings(any_mac, root, strict):
             ("the git address of this Mac", answer("git", "config", "--global", "user.email")),
             ("the git address of this repository", answer("git", "-C", root, "config", "user.email")),
         ]
+    terms = {}
+    for name, text in listed:
+        text = (text or "").strip()
+        if text:
+            terms.setdefault(text, Term(name, text))
+    if root is not None:
         try:
-            listed += block_list()
+            for name, text in block_list():
+                text = text.strip().strip("\ufeff").strip()
+                if text:
+                    terms[text] = Term(name, text, explicit=True)
         except Stop:
             if strict:
                 raise
-    names = {}
-    for name, text in listed:
-        text = (text or "").strip().strip("\ufeff").strip()
-        if text:
-            names.setdefault(text, name)
-    return names
+    return list(terms.values())
 
 
-def veil_for(wanted, root=None):
-    """A function that takes those strings and what seems a secret out of bytes.
+def veil_for(terms, root=None, any_mac=False):
+    """Replace sensitive spans without changing the case of the rest."""
+    swaps = {}
 
-    With root, the paths of this Mac become short forms first, so that a
-    message still tells where a file is.
-    """
-    swaps = []
+    def swap(text, new):
+        for spelling in spellings(text):
+            swaps[spelling] = new
+
+    for term in terms:
+        if term.active:
+            swap(term.text, "***")
+    if any_mac:
+        # Hide the whole path below, after abbreviating familiar paths.
+        swaps.pop(fold(ACCOUNT_ROOT), None)
+        swaps.pop(fold(TEMP_ROOT), None)
     if root is not None:
-        swaps += [(root + "/", ""), (root, ".")]
+        swap(root + "/", "")
+        swap(root, ".")
         temporary = os.environ.get("TMPDIR", "").rstrip("/")
         if len(temporary) >= LEAST:
-            swaps += [("/private" + temporary, "$TMPDIR"), (temporary, "$TMPDIR")]
+            swap("/private" + temporary, "$TMPDIR")
+            swap(temporary, "$TMPDIR")
         home = os.environ.get("HOME", "").rstrip("/")
         if len(home) >= LEAST:
-            swaps.append((home, "~"))
-    swaps += [(text, "***") for text in wanted]
-    # The longest first: one of these can be the beginning of another.
-    swaps.sort(key=lambda swap: len(swap[0]), reverse=True)
-    patterns = [(re.compile(re.escape(os.fsencode(old)), re.IGNORECASE), os.fsencode(new)) for old, new in swaps]
-    patterns += [(pattern, b"***") for _, pattern in SECRETS]
+            swap(home, "~")
+    keys = sorted(swaps, key=len, reverse=True)
+    patterns = []
+    if any_mac:
+        # Only a complete folder name takes precedence over hiding a
+        # foreign path. Two account names may have a common prefix.
+        for key in keys:
+            if swaps[key] != "***":
+                patterns.append(re.escape(key) + ("" if key.endswith("/") else r"(?=/|$)"))
+        patterns.append(MAC_PATH)
+    patterns.extend(map(re.escape, keys))
+    pattern = re.compile("|".join(patterns)) if patterns else None
 
-    def veil(text):
-        for pattern, new in patterns:
-            text = pattern.sub(lambda match, new=new: new, text)
-        return text
+    def path_char(match):
+        char = bytes([int(match[1], 16)]) if match[1] else b"/"
+        return char if char.isalpha() or char == b"/" else match[0]
+
+    def veil(data):
+        # A tool may print JSON in the middle of a diagnostic. Recognise
+        # escaped slashes and letters without rewriting unrelated logs.
+        if any_mac and b"\\" in data:
+            plain = JSON_ESCAPE.sub(path_char, data)
+            if re.search(MAC_PATH, os.fsdecode(plain)):
+                data = plain
+        # Mask keys before a short term can split one into unrecognisable pieces.
+        for _, secret in SECRETS:
+            data = secret.sub(b"***", data)
+        text = os.fsdecode(data)
+        if pattern:
+            # As it is written first, then composed: see spellings().
+            text = mask(unicodedata.normalize("NFC", mask(text)))
+        return os.fsencode(text)
+
+    def mask(text):
+        folded = text.casefold()
+        if not pattern.search(folded):
+            return text
+        # A character such as sharp s folds to two. Map both back to it.
+        indices = [i for i, char in enumerate(text) for _ in char.casefold()]
+        pieces, end = [], 0
+        for match in pattern.finditer(folded):
+            pieces.append(text[end:indices[match.start()]])
+            pieces.append(swaps.get(match.group(), "***"))
+            end = indices[match.end() - 1] + 1
+        return "".join(pieces) + text[end:]
     return veil
 
 
@@ -187,8 +280,29 @@ def is_key(view, match):
     return before[0] <= len(match.group())
 
 
+def xml_plist(data):
+    """Read the first element after any prologue. Ignore unrelated XML."""
+    try:
+        _, root = next(ET.iterparse(io.BytesIO(data), events=("start",)))
+    except (ET.ParseError, LookupError, ValueError, StopIteration):
+        # macOS also reads UTF-32 and declarations following a comment or
+        # whitespace. Convert in memory, without echoing the input or errors.
+        if sys.platform != "darwin":
+            return None
+        result = subprocess.run(["/usr/bin/plutil", "-convert", "binary1", "-o", "-", "--", "-"],
+                                input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if result.returncode == 1:  # Not a property list.
+            return None
+        result.check_returncode()
+        return plistlib.loads(result.stdout, fmt=plistlib.FMT_BINARY)
+    # A value without the surrounding plist element is also valid on macOS.
+    if root.tag in ("plist", "dict", "array", "data", "string"):
+        return plistlib.loads(data, fmt=plistlib.FMT_XML)
+    return None
+
+
 def values_of(value):
-    """Every string and every piece of data in a property list."""
+    """Every string and every piece of data in a property list or JSON."""
     if isinstance(value, str):
         yield value.encode("utf-8", "surrogatepass")
     elif isinstance(value, (bytes, bytearray)):
@@ -205,11 +319,13 @@ def values_of(value):
 class Search:
     """Looks for the strings and for secrets and keeps what it found."""
 
-    def __init__(self, names, signer):
-        self.short = [name for text, name in names.items() if len(text) < LEAST]
-        self.shown = [text for text in names if len(text) >= LEAST and text.lower() in signer]
-        self.wanted = [text for text in names if len(text) >= LEAST and text not in self.shown]
-        self.forms = [(names[text], text.encode(code, "surrogatepass").lower()) for text in self.wanted for code in CODES]
+    def __init__(self, terms, signer):
+        self.short = [term.name for term in terms if not term.active]
+        self.shown = [term for term in terms if term.active and not term.explicit and fold(term.text) in fold(signer)]
+        self.wanted = [(term.name, spellings(term.text)) for term in terms if term.active and term not in self.shown]
+        # A match can straddle two chunks. Allow four bytes per character
+        # and enough room for each character in its decomposed spelling.
+        self.overlap = max((16 * len(word) for _, words in self.wanted for word in words), default=0)
         self.found = []
         self.files = 0
 
@@ -217,11 +333,29 @@ class Search:
         if (where, what) not in self.found:
             self.found.append((where, what))
 
+    def words(self, where, data):
+        if not self.wanted:
+            return
+        # A disk image can contain text at any byte offset. Decode bounded
+        # windows, one encoding and one alignment at a time.
+        step = max(256 * 1024, self.overlap)
+        for start in range(0, len(data), step):
+            chunk = data[start:start + step + self.overlap]
+            if not chunk.strip(b"\x00"):
+                continue
+            for code, width in CODES:
+                if width == 4 and b"\x00" not in chunk:
+                    continue
+                for offset in range(width):
+                    text = chunk[offset:].decode(code, "replace")
+                    # As it is written and composed: see spellings().
+                    views = {text.casefold(), fold(text)}
+                    for name, words in self.wanted:
+                        if any(word in view for word in words for view in views):
+                            self.note(where, name)
+
     def content(self, where, data):
-        lower = data.lower()
-        for name, form in self.forms:
-            if form in lower:
-                self.note(where, name)
+        self.words(where, data)
         views = [b"\n".join(run.group()[first::width] for run in runs.finditer(data)) for runs, first, width in WIDE]
         for view in [data] + views:
             for kind, pattern in SECRETS:
@@ -232,15 +366,31 @@ class Search:
                 self.content(where + ", unpacked", gzip.decompress(data))
             except (OSError, EOFError, zlib.error):
                 pass
-        # A property list writes its strings in ways that hide where one
-        # begins, and its data in Base64. Each value is searched by itself.
-        if data[:8] == b"bplist00" or data[:64].lstrip()[:5] in (b"<?xml", b"<plis"):
+        # A plist can hide data in Base64 and JSON can escape slashes
+        # and letters. Inspect the decoded keys and values as well.
+        if data.startswith(b"bplist00"):
             try:
-                values = list(values_of(plistlib.loads(data)))
-            except Exception:  # not a property list after all
-                values = []
-            for value in values:
-                self.content(where, value)
+                value = plistlib.loads(data, fmt=plistlib.FMT_BINARY)
+            except plistlib.InvalidFileException:
+                return
+        else:
+            start = DOCUMENT.match(data)
+            if not start:
+                return
+            if start[1] == b"<":
+                # plistlib's format probe misses XML starting with a
+                # comment, whitespace or a DOCTYPE without a declaration.
+                value = xml_plist(data)
+            elif b"\\" in data:
+                try:
+                    # Retain every pair, even when keys repeat.
+                    value = json.loads(data, object_pairs_hook=list)
+                except ValueError:
+                    return  # Not a JSON document.
+            else:
+                return
+        for item in values_of(value):
+            self.content(where, item)
 
     def file(self, where, path):
         try:
@@ -260,14 +410,21 @@ class Search:
             for name in folders + names:
                 path = os.path.join(folder, name)
                 where = os.path.relpath(path, top)
-                self.content("the name of " + where, os.fsencode(name))
-                if os.path.islink(path):
+                self.content("the name of " + where, os.fsencode(where))
+                try:
+                    mode = os.lstat(path).st_mode
+                except OSError:
+                    self.note(where, "a file that cannot be read")
+                    continue
+                if stat.S_ISLNK(mode):
                     try:
                         self.content("the target of " + where, os.fsencode(os.readlink(path)))
                     except OSError:
                         self.note(where, "a link that cannot be read")
-                elif os.path.isfile(path):
+                elif stat.S_ISREG(mode):
                     self.file(where, path)
+                elif not stat.S_ISDIR(mode):
+                    self.note(where, "a file that cannot be read")
 
     def attributes(self, top):
         """Others than the provenance mark can tell where a file came from."""
@@ -284,15 +441,24 @@ class Search:
 
 
 def search(arguments):
-    names = strings(arguments.any_mac, arguments.this_mac, strict=True)
-    look = Search(names, arguments.signer.lower())
+    terms = strings(arguments.any_mac, arguments.this_mac, strict=True)
+    look = Search(terms, arguments.signer)
     for top in arguments.paths:
-        if os.path.isdir(top):
+        name = os.path.basename(top)
+        try:
+            mode = os.stat(top).st_mode
+        except OSError:
+            look.note(name, "a file that cannot be read")
+            continue
+        if stat.S_ISDIR(mode):
             if arguments.attributes:
                 look.attributes(top)
             look.folder(top)
+        elif stat.S_ISREG(mode):
+            look.content("the name of " + name, os.fsencode(name))
+            look.file(name, top)
         else:
-            look.file(os.path.basename(top), top)
+            look.note(name, "a file that cannot be read")
     if look.found:
         lines = [where + ": " + what for where, what in look.found]
         lines = lines[:20] + ["and more"] * (len(lines) > 20)
@@ -313,8 +479,8 @@ def search(arguments):
 def veil(arguments):
     # An interrupt is for the script that writes. Its last words still pass.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    names = strings(False, arguments.this_mac, strict=False)
-    change = veil_for([text for text in names if len(text) >= LEAST], arguments.this_mac)
+    terms = strings(arguments.any_mac, arguments.this_mac, strict=False)
+    change = veil_for(terms, arguments.this_mac, arguments.any_mac)
     out = sys.stdout.buffer
     for line in sys.stdin.buffer:
         if out is None:
@@ -338,7 +504,9 @@ def main():
     searching.add_argument("--attributes", action="store_true")
     searching.add_argument("--signer", default="")
     searching.add_argument("paths", nargs="+", metavar="PATH")
-    commands.add_parser("veil").add_argument("--this-mac", metavar="ROOT")
+    veiling = commands.add_parser("veil")
+    veiling.add_argument("--this-mac", metavar="ROOT")
+    veiling.add_argument("--any-mac", action="store_true")
     arguments = parser.parse_args()
     if arguments.command == "veil":
         veil(arguments)
@@ -347,8 +515,8 @@ def main():
         search(arguments)
     except Exception as error:  # whatever went wrong, the search did not pass
         # The message can hold a name or a path. It is veiled like a find.
-        names = strings(arguments.any_mac, arguments.this_mac, strict=False)
-        change = veil_for([text for text in names if len(text) >= LEAST])
+        terms = strings(arguments.any_mac, arguments.this_mac, strict=False)
+        change = veil_for(terms, any_mac=arguments.any_mac)
         text = str(error) if isinstance(error, Stop) else f"the search failed, {type(error).__name__}: {error}"
         sys.exit("privacy-search: " + os.fsdecode(change(os.fsencode(text))))
 

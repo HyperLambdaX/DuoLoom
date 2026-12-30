@@ -41,13 +41,77 @@ openssl x509 -req -in "$dir/wronghost.csr" -CA "$dir/root.pem" -CAkey "$dir/root
 certificate unknown stranger localhost -days 20
 openssl x509 -in "$dir/root.pem" -outform der -out "$dir/root.der"
 
+# Open both ends before starting Python so a failed launch cannot leave the
+# shell blocked opening a writer. Only the parent keeps the writer.
 mkfifo "$dir/stdin"
-python3 scripts/test-service.py "$dir" <"$dir/stdin" >"$dir/ports.json" &
+exec 3<>"$dir/stdin"
+python3 scripts/test-service.py "$dir" <"$dir/stdin" 3>&- >"$dir/ports.json" &
 server=$!
-exec 3>"$dir/stdin"
-trap 'exec 3>&-; kill $server 2>/dev/null || true; rm -f "$dir/stdin"' EXIT
-until [[ -s "$dir/ports.json" ]]; do sleep 0.1; done
+stop_server() {
+  exec 3>&-  # EOF lets a healthy server exit by itself.
+  rm -f "$dir/stdin"
+  [[ -n "$server" ]] || return 0
+  local attempts=0
+  while kill -0 "$server" 2>/dev/null; do
+    if (( attempts == 10 )); then
+      kill -KILL "$server" 2>/dev/null || true
+      break
+    fi
+    attempts=$((attempts + 1))
+    sleep 0.1
+  done
+  wait "$server" 2>/dev/null || true
+}
+trap stop_server EXIT
+
+# ServiceNetworkTests uses each listener by name. Validate the entire file
+# it will read, including duplicate names that a normal JSON load discards.
+validate_ports() {
+  python3 -IB - "$dir/ports.json" 3>&- <<'PY'
+import json
+import sys
+
+def unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+listeners = {"trusted", "other", "expired", "wrongHost", "unknownIssuer", "plain"}
+try:
+    with open(sys.argv[1], encoding="utf-8") as stream:
+        ports = json.load(stream, object_pairs_hook=unique_object)
+    if (not isinstance(ports, dict) or ports.keys() != listeners
+            or not all(type(port) is int and 1 <= port <= 65535 for port in ports.values())
+            or len(set(ports.values())) != len(listeners)):
+        raise ValueError
+except (OSError, ValueError, RecursionError):
+    sys.exit("test-network: invalid ports.json from test-service.py (expected six distinct listener ports)")
+PY
+}
+
+# Python prints one complete line after all listeners have started.
+deadline=$((SECONDS + 10))
+while true; do
+  if ! kill -0 "$server" 2>/dev/null; then
+    status=0
+    wait "$server" || status=$?
+    server=""
+    echo "test-network: test-service.py exited during startup (status $status)" >&2
+    exit 1
+  fi
+  if [[ -s "$dir/ports.json" ]] && IFS= read -r ports < "$dir/ports.json"; then
+    validate_ports
+    if kill -0 "$server" 2>/dev/null; then break; fi
+    continue  # Report a server exit during validation above.
+  fi
+  if (( SECONDS >= deadline )); then
+    echo 'test-network: test-service.py did not write ports.json within 10 seconds' >&2
+    exit 1
+  fi
+  sleep 0.1
+done
 
 export TEST_RUNNER_DUOLOOM_NETWORK_TESTS="$dir"
 require_duoloom_host_stopped
-scripts/dev-build.sh test -only-testing:DuoLoomTests/ServiceNetworkTests -only-testing:DuoLoomTests/KeychainTests "$@"
+scripts/dev-build.sh test -only-testing:DuoLoomTests/ServiceNetworkTests -only-testing:DuoLoomTests/KeychainTests "$@" 3>&-

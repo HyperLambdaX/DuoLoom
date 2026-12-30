@@ -9,15 +9,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 action="${1:-build}"
 [[ $# -gt 0 ]] && shift
 configuration=Debug
-if [[ $# -gt 0 && "$1" != -* ]]; then
-  configuration="$1"
-  shift
-fi
+# A build setting such as NAME=value can be the first argument after the action.
+case "${1:-}" in
+  Debug|Release) configuration="$1"; shift ;;
+esac
 log="build/xcodebuild-${action}.log"
 mkdir -p build
-# Tests run on this Mac; plain builds use the generic destination so Release is universal.
+# Compile the test host and the test bundle for the same Mac that runs them.
+# A plain Release build still uses the generic destination for both architectures.
 destination='generic/platform=macOS'
-[[ "$action" == test* ]] && destination="platform=macOS,arch=$(uname -m)"
+case "$action" in
+  test|build-for-testing|test-without-building) destination="platform=macOS,arch=$(uname -m)" ;;
+esac
 xcodebuild -project DuoLoom.xcodeproj -scheme DuoLoom -configuration "$configuration" \
   -destination "$destination" -derivedDataPath build/DerivedData "$action" "$@" >"$log" 2>&1
 status=$?

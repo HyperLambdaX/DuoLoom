@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Write in English. Read in Chinese. Stay in flow.</strong><br>
-  A native macOS translator for people who think in Chinese and work in English.
+  A lightweight, native macOS translator for people who think in Chinese and work in English.
 </p>
 
 <p align="center">
@@ -66,7 +66,7 @@ service. It has no account, no server and no subscription of its own.
 - **Private**: API keys are stored only in the login keychain, and a text
   is sent only to the service you chose for its window. No analytics, no
   telemetry, no history: drafts and translations stay in memory and are
-  gone when you quit.
+  gone when you quit. [Privacy details](PRIVACY.md)
 - **At home on the Mac**: in the menu bar and the Dock, with global
   shortcuts you can change, **Keep on Top** for each window and **Open at
   Login**. DuoLoom sees only what you type or paste into it, so it needs no

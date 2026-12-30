@@ -33,6 +33,11 @@ needs OpenSSL 3.4 or later first in your `PATH`, for example from Homebrew.
 The LibreSSL that comes with macOS lacks two options of `openssl x509` that
 the script uses, and the script stops with a message that says so.
 
+GitHub checks every push to `main` and every pull request with Xcode 27.3
+(`.github/workflows/ci.yml`). It runs the unit tests and
+`scripts/test-release.sh`, searches the source for private paths and keys
+and builds the universal Release app.
+
 A change to the translation instructions in
 `DuoLoom/Service/TranslationInstruction.swift` is not judged by reading it.
 The maintainer runs the old and the new instructions in turns on the same
@@ -57,9 +62,10 @@ and searches it for keys and for the folders of any Mac. It gives the same
 answer on every Mac. The names of the Mac that built an image are searched
 only there, with `--built-here`.
 
-After a change to `scripts/release.sh` or `scripts/privacy-search.py`, run
-`scripts/test-release.sh`. It plants made-up keys and names in a scratch
-folder and needs no build, no signature and no network.
+After a change to `scripts/release.sh`, `scripts/release-output.py` or
+`scripts/privacy-search.py`, run `scripts/test-release.sh`. It plants
+made-up keys and names in a scratch folder and needs no build, no signature
+and no network.
 
 Without a Developer ID, `scripts/package_dmg.sh path/to/DuoLoom.app` packs
 an app you built into an unsigned disk image for local use.
