@@ -1,0 +1,2749 @@
+{
+  "specVersion": "1.1.18",
+  "description": "SPEC 第 2–5、7、9 节的离线示例。caseID 指向验收项。各组独立验证。trigger 只判断已确认原文的文字条件。hold 只判断完整译文是否因技术内容差异暂停自动复制。流事件是抽象标记。剪贴板序列默认开启自动复制，每次外部写入都改变计数。expectedReturns 表示按回车后成功收起的次数，expectedSourceActivations 单独统计主动激活来源的次数。请求配置用例假定 HTTP 成功、正文及 stop 完整，正常 EOF 且没有 [DONE]。verification 中可选的 expectedSource 和 expectedTranslation 用于在原译文相互匹配前断言各自的解析结果。先配对、继承单位，再根据书写形式筛选原文必检项，最后规范化数值。expectedSource 的数值只列原文必检项，expectedTranslation 的数值保留裸整数及纯整数对。空数组要求无此类项目，未列出的字段不单独断言。options 是完整长选项，pairs 是有序端点对，singles 是独立量。数值均为规范十进制字符串，有单位时用一个空格连接规范单位。仅核对给出的字段，保留文本出现次序与重复项。styleResolution 用 savedID 模拟偏好，null 表示缺失。expectedStyleID 和 expectedLabel 是上下文应采用的风格 ID 与顶栏简称，两项均为 null 时不应用任何写作风格。",
+  "composeGate": [
+    {
+      "caseID": "T06",
+      "source": "Can we",
+      "trigger": false
+    },
+    {
+      "caseID": "T06",
+      "source": "Can we 顺便修一下 memory leak？",
+      "trigger": true
+    },
+    {
+      "caseID": "T07",
+      "source": "Can we fix the memory leak？",
+      "trigger": false
+    },
+    {
+      "caseID": "T08",
+      "source": "请检查 memory leak",
+      "trigger": true
+    },
+    {
+      "caseID": "T08",
+      "source": "memory leak",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "Hello！ＡＢＣ１２３",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "々〇⼀",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "𠀀",
+      "trigger": true
+    },
+    {
+      "caseID": "B05",
+      "source": "東京",
+      "trigger": true
+    },
+    {
+      "caseID": "B05",
+      "source": "`print(\"中文\")`",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "请执行 `swift test`",
+      "trigger": true
+    },
+    {
+      "caseID": "B05",
+      "source": "```swift\nprint(\"中文\")\n```",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "https://example.org/中文",
+      "trigger": false
+    },
+    {
+      "caseID": "B05",
+      "source": "请看 https://example.org/文档",
+      "trigger": true
+    },
+    {
+      "caseID": "B05",
+      "source": "未闭合 `swift test",
+      "trigger": true
+    },
+    {
+      "caseID": "T05",
+      "source": "    ",
+      "trigger": false
+    }
+  ],
+  "verification": [
+    {
+      "caseID": "B06",
+      "source": "从 1000 降到 500",
+      "translation": "Down from 1,000 to 500",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1000",
+            "500"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "修改第 2 个函数",
+      "translation": "Edit the second function",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "点云间距 0.023 米",
+      "translation": "Point spacing: 0.023 m",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "延迟 10ms",
+      "translation": "Delay: 10 ms",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "延迟 10ms",
+      "translation": "Delay: 10s",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "步长 2.0",
+      "translation": "Step size: 2",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "距离 0.023 米",
+      "translation": "Distance: 0.23 m",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "偏移 −0.5",
+      "translation": "Offset: 0.5",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "两项分别为 0.2 和 0.2",
+      "translation": "The value is 0.2",
+      "hold": true
+    },
+    {
+      "caseID": "B09",
+      "source": "保留 --dry-run",
+      "translation": "Keep --dry-runner",
+      "hold": true
+    },
+    {
+      "caseID": "B09",
+      "source": "保留 --dry-run",
+      "translation": "Keep --dry-run.",
+      "hold": false
+    },
+    {
+      "caseID": "B09",
+      "source": "请看 https://example.org/a?m=1",
+      "translation": "See https://example.org/a?m=2",
+      "hold": true
+    },
+    {
+      "caseID": "B09",
+      "source": "请看 https://example.org/a",
+      "translation": "See https://example.org/a.",
+      "hold": false
+    },
+    {
+      "caseID": "B09",
+      "source": "保留以下内容\n```sh\nswift test\n```",
+      "translation": "Keep the following\n```sh\nswift build\n```",
+      "hold": true
+    },
+    {
+      "caseID": "R07",
+      "source": "执行 `swift test`",
+      "translation": "Run `swift build`",
+      "hold": true
+    },
+    {
+      "caseID": "R07",
+      "source": "执行 `swift test`",
+      "translation": "Run swift test",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "10 米",
+      "translation": "10 meters",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "10米",
+      "translation": "10 metres",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "1,000 毫秒",
+      "translation": "1000 ms",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1000 ms"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1000 ms"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "10毫秒",
+      "translation": "10 milliseconds",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "10 米、30 ms",
+      "translation": "30 milliseconds, 10 m",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "间隔 4 厘米",
+      "translation": "Spacing of 4 cm",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "5 兆字节",
+      "translation": "5 MB",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "频率 30 千赫兹",
+      "translation": "Frequency of 30 kHz",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "速度 10 m/s",
+      "translation": "Speed of 10 metres per second",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "容量 8 GB",
+      "translation": "8 gigabytes",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "100 毫米",
+      "translation": "100 mm",
+      "hold": false
+    },
+    {
+      "caseID": "B06",
+      "source": "10 米",
+      "translation": "10 km",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "5 MB",
+      "translation": "5 GB",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "50 Hz",
+      "translation": "50 kHz",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "1000 ms",
+      "translation": "1 s",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "10ms 与 20s",
+      "translation": "10 s and 20 ms",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "10米与10米",
+      "translation": "10 m",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "10毫秒",
+      "translation": "10",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "10毫米",
+      "translation": "10 cm",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "10 千米",
+      "translation": "10 mm",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "延迟 10 毫秒",
+      "translation": "Delay of 10 seconds",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "两项为 10 ms 与 10.0",
+      "translation": "Only 10 ms",
+      "hold": true
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5-2.0 m",
+      "translation": "Range 1.5 to 2 meters",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5 - 2.0 米",
+      "translation": "Range 1.5–2 m",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "−2.0～−1.5 米",
+      "translation": "-2.0--1.5 m",
+      "hold": false,
+      "expectedSource": {
+        "options": [],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "options": [],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5 m 至 2.0 m",
+      "translation": "Range 1.5 to 2 m",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "使用 UTF-8、step-1.2 和 v1.2.3",
+      "translation": "Use those identifiers",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "偏差-1.2 米",
+      "translation": "Offset (-1.2 m)",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "偏移值=-0.5",
+      "translation": "Offset: −0.5",
+      "hold": false
+    },
+    {
+      "caseID": "B11",
+      "source": "峰值 2.5 - 3.0",
+      "translation": "Peak 2.5 to 3",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "2.5",
+            "3"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2.5",
+            "3"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "偏差-1.2 米",
+      "translation": "Offset 1.2 m",
+      "hold": true
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 -2–-1 m",
+      "translation": "Range -2–1 m",
+      "hold": true
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1-2 m",
+      "translation": "Range 2 to 1 m",
+      "hold": true
+    },
+    {
+      "caseID": "B11",
+      "source": "波动 1.5-2.0 m",
+      "translation": "Range 1.5-2.0 km",
+      "hold": true
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 -1.2 至 -0.6 米",
+      "translation": "Range -1.2 to 0.6 m",
+      "hold": true
+    },
+    {
+      "caseID": "B06",
+      "source": "等待 1000 ms",
+      "translation": "Wait 1,000 ms",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1000 ms"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1000 ms"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "等待 1000 ms",
+      "translation": "Wait 1,001 ms",
+      "hold": true,
+      "expectedSource": {
+        "singles": [
+          "1000 ms"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1001 ms"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "测量值为 1000.5",
+      "translation": "The measurement is 1,000.5",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1000.5"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1000.5"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "测量值为 1000.5",
+      "translation": "The measurement is 1,000.6",
+      "hold": true,
+      "expectedSource": {
+        "singles": [
+          "1000.5"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1000.6"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B06",
+      "source": "缓存 1000000 MB",
+      "translation": "Cache 1,000,000 MB",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1000000 MB"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1000000 MB"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "1.5-2.0 米",
+      "translation": "between 1.5 and 2.0 meters",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "1.5–2.0 米",
+      "translation": "Between 1.5 m and 2 metres",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5–2 米",
+      "translation": "between 2 and 1.5 m",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2 m",
+            "1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5–2 米",
+      "translation": "between 1.5 and 2 km",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 km",
+            "2 km"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5–2 米",
+      "translation": "between 1.5 km and 2 m",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 km",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5–2 米",
+      "translation": "1.5 and 2 m",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1.5",
+          "2 m"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 1.5–2 米",
+      "translation": "1.5 m and 2 m",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1.5 m",
+          "2 m"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "两个读数 1.5 m 和 2 m",
+      "translation": "Readings of 1.5 m and 2 m",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1.5 m",
+          "2 m"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "singles": [
+          "1.5 m",
+          "2 m"
+        ],
+        "pairs": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "下限为 1.5 m，上限为 2.0 m",
+      "translation": "The range is from 1.5 to 2 meters.",
+      "hold": false,
+      "expectedSource": {
+        "singles": [
+          "1.5 m",
+          "2 m"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "下限为 1.5 m，上限为 2.0 m，另测得 2 m",
+      "translation": "The range is from 1.5 to 2 meters.",
+      "hold": true,
+      "expectedSource": {
+        "singles": [
+          "1.5 m",
+          "2 m",
+          "2 m"
+        ],
+        "pairs": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "区间为 1.5–2 米，另测得 2 m",
+      "translation": "between 1.5 and 2 meters",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": [
+          "2 m"
+        ]
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "另测得 2 m，区间为 1.5–2 米",
+      "translation": "between 1.5 and 2 meters, plus 2 m",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": [
+          "2 m"
+        ]
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": [
+          "2 m"
+        ]
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "范围 −2.0～−1.5 米",
+      "translation": "between -2 and -1.5 meters",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "P04",
+      "source": "点云间距从 0.455 m 降至 0.023 m。",
+      "translation": "Point cloud spacing decreased from 0.455 m to 0.023 m.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "0.455 m",
+            "0.023 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "0.455 m",
+            "0.023 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "P04",
+      "source": "点云间距从 0.455 m 降至 0.023 m。",
+      "translation": "Point cloud spacing decreased from 0.023 m to 0.455 m.",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "0.455 m",
+            "0.023 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "0.023 m",
+            "0.455 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "P04",
+      "source": "点云间距从 0.455 m 降至 0.023 m。",
+      "translation": "Point cloud spacing decreased from 0.455 m to 0.23 m.",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "0.455 m",
+            "0.023 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "0.455 m",
+            "0.23 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "使用 --dry-run 范围为 −2.0～−1.5 米",
+      "translation": "--dry-run -2.0--1.5 m",
+      "hold": false,
+      "expectedSource": {
+        "options": [
+          "--dry-run"
+        ],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "options": [
+          "--dry-run"
+        ],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "使用 --dry-run 范围为 −2.0～−1.5 米",
+      "translation": "-2.0--1.5 m",
+      "hold": true,
+      "expectedSource": {
+        "options": [
+          "--dry-run"
+        ],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "options": [],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "使用 --dry-run 范围为 −2.0～−1.5 米",
+      "translation": "--dry-run -2.0-1.5 m",
+      "hold": true,
+      "expectedSource": {
+        "options": [
+          "--dry-run"
+        ],
+        "pairs": [
+          [
+            "-2 m",
+            "-1.5 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "options": [
+          "--dry-run"
+        ],
+        "pairs": [
+          [
+            "-2 m",
+            "1.5 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "使用（--mode=fast）",
+      "translation": "Use (--mode=slow)",
+      "hold": true,
+      "expectedSource": {
+        "options": [
+          "--mode=fast"
+        ]
+      },
+      "expectedTranslation": {
+        "options": [
+          "--mode=slow"
+        ]
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "保留 --dry-run",
+      "translation": "Use prefix--dry-run",
+      "hold": true,
+      "expectedSource": {
+        "options": [
+          "--dry-run"
+        ]
+      },
+      "expectedTranslation": {
+        "options": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "保留 --dry-run",
+      "translation": "Use ---dry-run",
+      "hold": true,
+      "expectedSource": {
+        "options": [
+          "--dry-run"
+        ]
+      },
+      "expectedTranslation": {
+        "options": []
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "--mode=fast 选项",
+      "translation": "Option --mode=fast",
+      "hold": false,
+      "expectedSource": {
+        "options": [
+          "--mode=fast"
+        ]
+      },
+      "expectedTranslation": {
+        "options": [
+          "--mode=fast"
+        ]
+      }
+    },
+    {
+      "caseID": "B09",
+      "source": "检查 --2fa 选项",
+      "translation": "Check --2fa",
+      "hold": false,
+      "expectedSource": {
+        "options": []
+      },
+      "expectedTranslation": {
+        "options": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "间距从 0.023 米升至 0.455 米",
+      "translation": "Spacing increased from 0.023 to 0.455 meters.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "0.023 m",
+            "0.455 m"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "0.023 m",
+            "0.455 m"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 10 降到 5 ms",
+      "translation": "Latency decreased from 10 to 5 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 5 升到 10 ms",
+      "translation": "Latency increased from 5 to 10 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 5 增至 10 ms",
+      "translation": "Latency increased from 5 to 10 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 5 增到 10 ms",
+      "translation": "Latency increased from 5 to 10 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "5 ms",
+            "10 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 10 减至 5 ms",
+      "translation": "Latency decreased from 10 to 5 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "延时从 10 减到 5 ms",
+      "translation": "Latency decreased from 10 to 5 ms.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "10 ms",
+            "5 ms"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "峰值 2.5–3",
+      "translation": "Peak 2.5 to 3",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "2.5",
+            "3"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2.5",
+            "3"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "峰值 2–3.0",
+      "translation": "Peak 2 to 3",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "2",
+            "3"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2",
+            "3"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "峰值 2.0–3.0",
+      "translation": "Peak 2 to 3",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [
+          [
+            "2",
+            "3"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2",
+            "3"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "峰值 2.0–3.0",
+      "translation": "Peak 2 to 4",
+      "hold": true,
+      "expectedSource": {
+        "pairs": [
+          [
+            "2",
+            "3"
+          ]
+        ],
+        "singles": []
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "2",
+            "4"
+          ]
+        ],
+        "singles": []
+      }
+    },
+    {
+      "caseID": "B11",
+      "source": "从 1.5 m 调整到 2.0 m",
+      "translation": "Adjusted from 1.5 m to 2 m.",
+      "hold": false,
+      "expectedSource": {
+        "pairs": [],
+        "singles": [
+          "1.5 m",
+          "2 m"
+        ]
+      },
+      "expectedTranslation": {
+        "pairs": [
+          [
+            "1.5 m",
+            "2 m"
+          ]
+        ],
+        "singles": []
+      }
+    }
+  ],
+  "streamCompletion": [
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "done"
+      ],
+      "strict": true,
+      "allowCleanEOF": true
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "reasoning",
+        "content",
+        "stop",
+        "usage_empty_choices",
+        "done"
+      ],
+      "strict": true,
+      "allowCleanEOF": true
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": true
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "transport_error"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "partial_event",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "refusal",
+        "stop",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "reasoning",
+        "stop",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "length",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "cancel",
+        "stop",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "done",
+        "done"
+      ],
+      "strict": true,
+      "allowCleanEOF": true
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "usage_empty_choices",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": true
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "partial_stop",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "partial_utf8",
+        "clean_eof"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    },
+    {
+      "caseID": "R09",
+      "events": [
+        "content",
+        "stop",
+        "tool_call",
+        "done"
+      ],
+      "strict": false,
+      "allowCleanEOF": false
+    }
+  ],
+  "clipboardRounds": [
+    {
+      "caseID": "B01",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "return",
+        "externalCopy",
+        "open",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B01",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "return",
+        "externalCopy",
+        "open"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B02",
+      "events": [
+        "open",
+        "externalCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B02",
+      "events": [
+        "open",
+        "edit",
+        "clear",
+        "externalCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B02",
+      "events": [
+        "open",
+        "edit",
+        "externalCopy",
+        "clear",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B03",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B03",
+      "events": [
+        "open",
+        "edit",
+        "selectionCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B03",
+      "events": [
+        "open",
+        "edit",
+        "selectionCopy",
+        "refocus",
+        "retry",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "open",
+        "edit",
+        "hold",
+        "manualCopy",
+        "return"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 1,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "open",
+        "edit",
+        "hold",
+        "manualCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "open",
+        "edit",
+        "hold",
+        "manualCopy",
+        "externalCopy",
+        "return"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B10",
+      "events": [
+        "open",
+        "edit",
+        "close",
+        "open",
+        "edit",
+        "staleSuccess",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "success",
+        "refocus",
+        "manualCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "openDraft",
+        "retry",
+        "success",
+        "manualCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "openDraft",
+        "retry",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B04",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success",
+        "manualCopy",
+        "externalCopy",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B03",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "clear",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B03",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "replaceSelection",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "blur",
+        "refocus"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "blur",
+        "refocus",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "blur",
+        "externalCopy",
+        "refocus",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "blur",
+        "refocus",
+        "externalCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "openDraft",
+        "blur",
+        "refocus",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "mark",
+        "blur",
+        "refocus",
+        "cancelMark",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "hide",
+        "refocus",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B13",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success",
+        "manualCopy",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B13",
+      "events": [
+        "open",
+        "edit",
+        "menu",
+        "candidateUI",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B13",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "sourceExit",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B14",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success",
+        "manualFailure",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B14",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success",
+        "manualCopy",
+        "edit",
+        "hold"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B14",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success",
+        "readingCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B14",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "mark",
+        "cancelMark",
+        "replaceSelection",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B10",
+      "events": [
+        "open",
+        "switchOff",
+        "edit",
+        "success",
+        "manualCopy",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B10",
+      "events": [
+        "open",
+        "switchOff",
+        "edit",
+        "success",
+        "manualCopy",
+        "edit",
+        "switchOn",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B10",
+      "events": [
+        "open",
+        "switchOff",
+        "edit",
+        "success",
+        "manualCopy",
+        "switchOn",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B10",
+      "events": [
+        "open",
+        "switchOff",
+        "edit",
+        "success",
+        "switchOn",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "I01",
+      "events": [
+        "open",
+        "type",
+        "type",
+        "submit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I01",
+      "events": [
+        "open",
+        "type"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "C04",
+      "events": [
+        "open",
+        "edit",
+        "externalCopy",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "C05",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "success",
+        "refocus"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "C05",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "refocus",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B02",
+      "events": [
+        "open",
+        "edit",
+        "externalCopy",
+        "success",
+        "type",
+        "submit",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "B12",
+      "events": [
+        "open",
+        "type",
+        "blur",
+        "externalCopy",
+        "refocus",
+        "type",
+        "submit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "B14",
+      "events": [
+        "open",
+        "edit",
+        "readingCopy",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "F02",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "style",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "F02",
+      "events": [
+        "open",
+        "edit",
+        "style",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "F02",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "externalCopy",
+        "style",
+        "success"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "F02",
+      "events": [
+        "open",
+        "edit",
+        "externalCopy",
+        "style",
+        "success"
+      ],
+      "expectedAutoWrites": 0,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "blur",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "blur",
+        "externalCopy",
+        "summon",
+        "edit",
+        "success"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": true
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "blur",
+        "refocus",
+        "externalCopy",
+        "blur",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "blur",
+        "success",
+        "refocus",
+        "manualCopy",
+        "blur",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 1,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "hide",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "blur",
+        "refocus",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "type",
+        "blur",
+        "summon",
+        "submit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I04",
+      "events": [
+        "open",
+        "type",
+        "visit",
+        "refocus",
+        "type",
+        "submit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I04",
+      "events": [
+        "open",
+        "type",
+        "visit",
+        "blur",
+        "refocus",
+        "submit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I04",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "visit",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "visit",
+        "keyboardReturn",
+        "summon",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 0,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "visit",
+        "keyboardReturn",
+        "refocus",
+        "summon",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "visit",
+        "keyboardReturn",
+        "return"
+      ],
+      "expectedAutoWrites": 1,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 1,
+      "expectedCopied": false
+    },
+    {
+      "caseID": "I03",
+      "events": [
+        "open",
+        "edit",
+        "success",
+        "blur",
+        "visit",
+        "keyboardReturn",
+        "summon",
+        "edit",
+        "success",
+        "return"
+      ],
+      "expectedAutoWrites": 2,
+      "expectedManualWrites": 0,
+      "expectedReturns": 1,
+      "expectedSourceActivations": 0,
+      "expectedCopied": false
+    }
+  ],
+  "eventNotes": {
+    "open": "从外部应用首次唤起或主动收起后重新唤起，恢复已有草稿（如有）",
+    "edit": "完成一次有可译汉字的编辑，随后按回车提交并启动新请求",
+    "success": "当前请求完整、核验通过",
+    "hold": "译文完整但核验需用户检查",
+    "manualCopy": "用户主动复制当前完整译文成功",
+    "return": "用户按回车请求返回",
+    "done": "[DONE]",
+    "usage_empty_choices": "只有用量且 choices 为空",
+    "clean_eof": "正常传输结束",
+    "staleSuccess": "已关闭轮次的迟到成功事件",
+    "openDraft": "从外部唤起，已有非空草稿，没有复制凭证",
+    "retry": "对当前草稿发起显式重试",
+    "blur": "切往其他应用，面板仍可见",
+    "refocus": "点回输入窗，若已聚焦则维持现状",
+    "clear": "在原文区全选并删除非空全文，确认清空",
+    "replaceSelection": "全选后直接键入替换，随后按回车提交并启动新请求",
+    "hide": "系统隐式隐藏",
+    "mark": "开始组词",
+    "cancelMark": "取消组词",
+    "menu": "本窗菜单操作",
+    "candidateUI": "本窗输入法候选框临时显示并消失",
+    "sourceExit": "来源应用已退出",
+    "manualFailure": "手动复制当前整篇译文写入失败",
+    "selectionCopy": "复制选区成功",
+    "externalCopy": "外部写入剪贴板，即使内容相同也改变计数",
+    "readingCopy": "阅读窗手动复制成功，随后点回输入窗",
+    "close": "主动收起",
+    "switchOn": "自动复制开关开启，单独模拟偏好更新",
+    "switchOff": "自动复制开关关闭，单独模拟偏好更新",
+    "partial_stop": "没有空行封口的 stop 事件",
+    "partial_utf8": "存在未完成的 UTF-8 字节序列",
+    "expectedCopied": "序列结束时复制凭证有效，界面显示「Copied」",
+    "type": "修改草稿但不提交",
+    "submit": "按回车提交当前草稿",
+    "style": "已有译文或翻译进行中时改选风格，自动重译",
+    "visit": "切到阅读窗或设置窗，面板仍可见",
+    "summon": "再次唤起已打开的输入窗，本篇未用完时只聚焦",
+    "keyboardReturn": "阅读窗或设置窗关闭后，键盘自动回到输入窗"
+  },
+  "requestConfig": [
+    {
+      "caseID": "B15",
+      "providerID": "p1",
+      "providerType": "OpenAI",
+      "allowCleanEOFRequested": true,
+      "modelID": "reasoning",
+      "verifiedRole": "developer",
+      "expectedRoles": [
+        "developer",
+        "user"
+      ],
+      "expectedCleanEOFSuccess": false
+    },
+    {
+      "caseID": "B15",
+      "providerID": "p2",
+      "providerType": "DeepSeek",
+      "allowCleanEOFRequested": true,
+      "modelID": "default",
+      "verifiedRole": null,
+      "expectedRoles": [
+        "system",
+        "user"
+      ],
+      "expectedCleanEOFSuccess": false
+    },
+    {
+      "caseID": "B15",
+      "providerID": "p3",
+      "providerType": "custom",
+      "allowCleanEOFRequested": false,
+      "modelID": "fast",
+      "verifiedRole": null,
+      "expectedRoles": [
+        "system",
+        "user"
+      ],
+      "expectedCleanEOFSuccess": false
+    },
+    {
+      "caseID": "B15",
+      "providerID": "p4",
+      "providerType": "custom",
+      "allowCleanEOFRequested": true,
+      "modelID": "fast",
+      "verifiedRole": null,
+      "expectedRoles": [
+        "system",
+        "user"
+      ],
+      "expectedCleanEOFSuccess": true
+    },
+    {
+      "caseID": "B15",
+      "providerID": "p4",
+      "providerType": "custom",
+      "allowCleanEOFRequested": true,
+      "modelID": "pro",
+      "verifiedRole": "developer",
+      "expectedRoles": [
+        "developer",
+        "user"
+      ],
+      "expectedCleanEOFSuccess": true
+    }
+  ],
+  "styleResolution": [
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": null,
+      "expectedStyleID": "natural",
+      "expectedLabel": "Natural"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "",
+      "expectedStyleID": "natural",
+      "expectedLabel": "Natural"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "unrecognized",
+      "expectedStyleID": "natural",
+      "expectedLabel": "Natural"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "natural",
+      "expectedStyleID": "natural",
+      "expectedLabel": "Natural"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "prompt",
+      "expectedStyleID": "prompt",
+      "expectedLabel": "Prompt"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "casual",
+      "expectedStyleID": "casual",
+      "expectedLabel": "Casual"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "formal",
+      "expectedStyleID": "formal",
+      "expectedLabel": "Formal"
+    },
+    {
+      "caseID": "F01",
+      "context": "compose",
+      "savedID": "academic",
+      "expectedStyleID": "academic",
+      "expectedLabel": "Academic"
+    },
+    {
+      "caseID": "F03",
+      "context": "reading",
+      "savedID": "prompt",
+      "expectedStyleID": null,
+      "expectedLabel": null
+    },
+    {
+      "caseID": "F03",
+      "context": "connectionTest",
+      "savedID": "prompt",
+      "expectedStyleID": null,
+      "expectedLabel": null
+    }
+  ]
+}

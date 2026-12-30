@@ -1,0 +1,19 @@
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+
+# Packaging output (M5)
+dist/
+
+# Debug symbols of the published builds: kept, never published
+symbols/
+
+# Personal overrides of tool settings
+*.local.json
+*.local.md
+.agents/
